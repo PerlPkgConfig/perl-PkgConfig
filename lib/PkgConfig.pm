@@ -1169,7 +1169,36 @@ if($ListAll) {
     exit(0);
 }
 
-my @FINDLIBS = @ARGV or die "Must specify at least one library";
+@ARGV or die "Must specify at least one library";
+my @FINDLIBS;
+my $argument_error;
+my @search_paths = $pc_options{search_path_override}
+    ? @{ $pc_options{search_path_override} }
+    : (@ExtraPaths, @PkgConfig::DEFAULT_SEARCH_PATH);
+
+foreach my $arg (@ARGV) {
+    # Keep existing literal names (including spaces) and explicit paths.
+    my $name = $arg;
+    $name = $1 if $arg =~ /^(.*)\s+(!=|=|>=|<=|>|<)\s+\S+$/;
+    if ($arg !~ /\s/ || $arg =~ m{[/\\]} ||
+        grep { -e File::Spec->catfile($_, "$name.pc") } @search_paths) {
+        push @FINDLIBS, $arg;
+        next;
+    }
+
+    # A quoted argv entry may be a whitespace-separated module list.
+    # Consume a comparison and its version together with each module.
+    pos($arg) = 0;
+    my @modules;
+    while ($arg =~ /\G\s*([^\s<>=!]+)(?:\s+(!=|=|>=|<=|>|<)\s+([^\s<>=!]+))?(?=\s|\z)/gc) {
+        push @modules, defined $2 ? "$1 $2 $3" : $1;
+    }
+    if (!@modules || $arg !~ /\G\s*\z/gc) {
+        $argument_error = "Invalid package expression '$arg'\n";
+        last;
+    }
+    push @FINDLIBS, @modules;
+}
 
 if($AtLeastVersion) {
     @FINDLIBS = map { "$_ >= $AtLeastVersion" } @FINDLIBS;
@@ -1179,7 +1208,22 @@ if($AtLeastVersion) {
     @FINDLIBS = map { "$_ = $ExactVersion" } @FINDLIBS;
 }
 
-my $o = PkgConfig->find(\@FINDLIBS, %pc_options);
+my $o;
+if (defined $argument_error) {
+    $o = PkgConfig->find([], %pc_options);
+    $o->errmsg($argument_error);
+} elsif (@FINDLIBS > 1) {
+    # The aggregate result retains the first package's version. Check each
+    # constraint against a single-package result before aggregating flags.
+    foreach my $lib (@FINDLIBS) {
+        next unless $lib =~ /^(.*)\s+(!=|=|>=|<=|>|<)\s+(.*)$/;
+        my $name = $1;
+        $o = PkgConfig->find($lib, %pc_options);
+        last if $o->errmsg;
+        $lib = $name;
+    }
+}
+$o = PkgConfig->find(\@FINDLIBS, %pc_options) unless $o && $o->errmsg;
 
 if($o->errmsg) {
     # --errors-to-stdout
