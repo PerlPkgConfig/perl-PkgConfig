@@ -500,7 +500,7 @@ sub assign_var {
     my (@inwords, @outwords) = shellwords $value; # FIRST split it
     for my $inword (@inwords) {                   # THEN sub
       my ($word, $outword) = ($inword, '');
-      while ($word =~ s/(^|.*?[^\$])\$\{([a-z_.]+)\}//s) {
+      while ($word =~ s/(^|.*?[^\$])\$\{([A-Za-z_.]+)\}//s) {
         my ($start, $var) = ($1, $2);
         $outword .= $start;
         my $val = $filevars->{$var};
@@ -698,19 +698,18 @@ sub parse_line {
 
     log_debugf("Field %s, Value %s", $field, $value);
 
-    $field = lc($field);
+    # Keywords are case insensitive, but .pc variable names are not.
+    $field = lc($field) if $tok eq ':';
 
     my $filevars = $self->filevars;
     if ($tok eq ':' and $field !~ /^(cflags|libs)/) {
-      $value =~ s/(^|[^\$])\$\{([a-z_.]+)\}/$1$filevars->{$2}[0]/g;
+      $value =~ s/(^|[^\$])\$\{([A-Za-z_.]+)\}/$1$filevars->{$2}[0]/g;
       $filevars->{$field} = [grep length, $value]; # no need quoting
       return;
     }
 
     #remove quotes from field names
     $field =~ s/['"]//g;
-
-    $value =~ s/(\$\{[^}]+\})/lc($1)/ge;
 
     #get existent variables from our hash:
     $self->assign_var($field, $value);

@@ -34,6 +34,7 @@ t/data/dep_no_inherit_vars/lib/pkgconfig/foo.pc
 t/data/dep_no_inherit_vars/lib/pkgconfig/nspr.pc
 t/data/dep_no_inherit_vars/lib/pkgconfig/nss.pc
 t/data/gh36/foo.pc
+t/data/gh65/gdal.pc
 t/data/iterfiles_template
 t/data/quote/backslash.pc
 t/data/quote/doublequote.pc
@@ -631,6 +632,7 @@ t/dep_no_inherit_vars.t
 t/env.t
 t/file_path.t
 t/gh36.t
+t/gh65.t
 t/lib/PkgConfig/Capture.pm
 t/lib/PkgConfig/Path.pm
 t/par_packer.t
